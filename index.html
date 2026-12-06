@@ -80,11 +80,77 @@ function logout(){localStorage.removeItem(SESSION_KEY);currentUser=null;document
 function restore(){try{const s=JSON.parse(localStorage.getItem(SESSION_KEY)||'null');if(s){const u=users().find(x=>x.email===s.email);if(u){loginUser(u);return}}}catch{}}
 function navigate(page){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById('page-'+page).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));const labels={home:'Bosh sahifa',image:'Image Studio',video:'Video Studio',content:'Content Studio',marketing:'Marketing',projects:'Loyihalarim'};document.getElementById('crumb').textContent=labels[page];window.scrollTo({top:0,behavior:'smooth'})}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.page)));
-function generatePrompt(type){const val=id=>document.getElementById(id).value.trim();let idea='',out='',title='';if(type==='image'){idea=val('imageIdea');if(!idea)return toast('Avval rasm g‘oyasini yozing.');title='Image concept';out=`${idea}\n\nStyle: ${val('imageStyle')}\nAspect ratio: ${val('imageRatio')}\nLighting: cinematic, refined highlights, balanced contrast\nComposition: professional art direction, clear focal point\nQuality: highly detailed, premium visual execution`;}
-if(type==='video'){idea=val('videoIdea');if(!idea)return toast('Avval video g‘oyasini yozing.');title='Video storyboard';out=`KONSEPT: ${idea}\nFORMAT: ${val('videoFormat')} | DAVOMIYLIK: ${val('videoDuration')}\n\n01 — HOOK: E’tiborni tortadigan kuchli birinchi kadr.\n02 — TANISHTIRISH: Mavzu yoki mahsulotni vizual tarzda ochish.\n03 — ASOSIY HARAKAT: Dinamik kamera harakati, yaqin va umumiy planlar.\n04 — HISSIY NUQTA: Musiqa va montaj orqali asosiy taassurotni kuchaytirish.\n05 — YAKUN: Esda qoladigan final kadr va aniq CTA.\n\nVISUAL DIRECTION: premium cinematic lighting, smooth transitions, intentional camera movement.`}
-if(type==='content'){idea=val('contentIdea');if(!idea)return toast('Mavzu yoki g‘oyani kiriting.');title='Content script';out=`PLATFORMA: ${val('contentPlatform')}\nOHANG: ${val('contentTone')}\nMAVZU: ${idea}\n\nHOOK (0–3 soniya)\nTomoshabinni to‘xtatadigan savol yoki kuchli va’da bilan boshlang.\n\nASOSIY QISM\n1. Muammoni qisqa va aniq ko‘rsating.\n2. ${idea} mavzusini 2–3 sodda fikr bilan oching.\n3. Bitta amaliy misol yoki kutilmagan detal qo‘shing.\n\nYAKUN / CTA\nTomoshabinga keyingi qadamni ayting: fikr bildirish, saqlash yoki obuna bo‘lish.\n\nESLATMA: Bu demo ssenariy shabloni; AI API ulanganda individual matn yaratiladi.`}
-if(type==='marketing'){idea=val('marketingIdea');if(!idea)return toast('Mahsulot yoki xizmatni kiriting.');title='Marketing campaign';out=`MAHSULOT: ${idea}\nMAQSAD: ${val('marketingGoal')}\nOHANG: ${val('marketingTone')}\n\nKREATIV YO‘NALISH\nMahsulotning eng muhim foydasini bitta aniq va esda qoladigan xabarga jamlang.\n\nTAKLIF\nAuditoriya muammosiga yechim beradigan sodda, tushunarli taklif yarating.\n\nREKLAMA MATNI\n“Vaqtingizni tejang, sifatni yangi darajaga olib chiqing. Siz kutgan natija — endi yanada yaqin.”\n\nCTA\nBatafsil ma’lumot oling va bugunoq boshlang.\n\nKONTENT G‘OYALARI\n• Muammo va yechim videosi\n• Mijoz natijasi / portfolio\n• Jarayon ortidagi qisqa lavha`}
-document.getElementById(type+'Result').textContent=out;document.getElementById(type+'Result').dataset.title=title;toast('Kontent tayyorlandi. Natijani saqlashingiz mumkin.')}
+
+async function generatePrompt(type) {
+  const val = id => document.getElementById(id).value.trim();
+
+  let idea = '';
+  let title = '';
+  let details = '';
+
+  if (type === 'image') {
+    idea = val('imageIdea');
+    title = 'Image concept';
+    details = `Style: ${val('imageStyle')}
+Aspect ratio: ${val('imageRatio')}`;
+  } else if (type === 'video') {
+    idea = val('videoIdea');
+    title = 'Video storyboard';
+    details = `Format: ${val('videoFormat')}
+Duration: ${val('videoDuration')}`;
+  } else if (type === 'content') {
+    idea = val('contentIdea');
+    title = 'Content script';
+    details = `Platform: ${val('contentPlatform')}
+Tone: ${val('contentTone')}`;
+  } else if (type === 'marketing') {
+    idea = val('marketingIdea');
+    title = 'Marketing campaign';
+    details = `Goal: ${val('marketingGoal')}
+Tone: ${val('marketingTone')}`;
+  }
+
+  if (!idea) {
+    return toast('Avval g‘oyangizni kiriting.');
+  }
+
+  const resultBox = document.getElementById(type + 'Result');
+  resultBox.textContent = 'AI ishlayapti... Iltimos, kuting.';
+
+  try {
+    const response = await fetch('/.netlify/functions/ai', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        prompt: `You are an expert creative studio AI.
+Create a professional, detailed result in Uzbek.
+Section: ${type}
+Idea: ${idea}
+Additional details: ${details}
+
+Give a useful, original, high-quality result.
+Use clear headings and practical details.`
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'AI xatoligi');
+    }
+
+    resultBox.textContent = data.result;
+    resultBox.dataset.title = title;
+
+    toast('AI natija tayyor!');
+  } catch (error) {
+    resultBox.textContent = 'AI bilan bog‘lanishda xatolik. Qayta urinib ko‘ring.';
+    toast('Xatolik: ' + error.message);
+  }
+}
+
 function copyResult(id){const t=document.getElementById(id).textContent;if(!t||t.includes('shu yerda'))return toast('Avval natija yarating.');navigator.clipboard?.writeText(t).then(()=>toast('Nusxa olindi.')).catch(()=>toast('Nusxa olish uchun matnni belgilang.'))}
 function projects(){try{return JSON.parse(localStorage.getItem(PROJECTS_KEY)||'[]').filter(p=>p.email===currentUser?.email)}catch{return []}}
 function saveResult(type,id){const el=document.getElementById(id),content=el.textContent;if(!content||content.includes('shu yerda'))return toast('Avval natija yarating.');const all=JSON.parse(localStorage.getItem(PROJECTS_KEY)||'[]');all.unshift({id:Date.now(),email:currentUser.email,type,title:el.dataset.title||type,content,date:new Date().toLocaleDateString('uz-UZ')});localStorage.setItem(PROJECTS_KEY,JSON.stringify(all));renderProjects();toast('Loyiha saqlandi.')}
